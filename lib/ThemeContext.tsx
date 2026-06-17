@@ -32,7 +32,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      <div className={`${theme} min-h-screen flex flex-col`}>
+      <div className={`${theme} min-h-screen flex flex-col`} style={{ background: "var(--dashboard-bg)", color: "var(--dashboard-text)" }}>
         {children}
       </div>
     </ThemeContext.Provider>

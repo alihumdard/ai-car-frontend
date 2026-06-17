@@ -5,16 +5,18 @@
  */
 
 // Base API URL retrieved from environment variables, defaulting to local Laravel server
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+
+export const apiUrl = (endpoint: string) => `${API_BASE_URL}${endpoint}`;
 
 export const API_ENDPOINTS = {
   // Authentication & Session (Laravel Sanctum SPA Authentication)
   auth: {
     csrfCookie: "/sanctum/csrf-cookie", // Preflight request to fetch XSRF-TOKEN
-    login: "/login",
-    register: "/register",
-    logout: "/logout",
-    me: "/me",
+    login: "/auth/login",
+    register: "/auth/register",
+    logout: "/auth/logout",
+    me: "/auth/me",
   },
 
   // Vehicle Information (Australian Database & NEVDIS integration)

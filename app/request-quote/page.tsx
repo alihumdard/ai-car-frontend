@@ -1,28 +1,30 @@
 "use client";
 
 import { useState, useEffect, useRef, Suspense } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { 
-  FileText, 
-  Car, 
-  UploadCloud, 
-  Cpu, 
-  CheckCircle2, 
-  Loader2, 
+import {
+  FileText,
+  Car,
+  UploadCloud,
+  Cpu,
+  CheckCircle2,
+  Loader2,
   ArrowRight,
   User,
   Mail,
   Phone,
-  Image as ImageIcon
+  Image as ImageIcon,
+  ShieldAlert,
 } from "lucide-react";
-import { createQuote, MOCK_VEHICLES, Vehicle } from "@/lib/mockDatabase";
+import { createQuote, MOCK_VEHICLES } from "@/lib/mockDatabase";
+
+
+const CIRCUIT = `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z' fill='%232DE0F4' fill-opacity='0.4'/%3E%3C/g%3E%3C/svg%3E")`;
 
 function RequestQuoteContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
 
-  // Form Fields
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -31,39 +33,29 @@ function RequestQuoteContent() {
   const [partNumber, setPartNumber] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
-  
-  // Image states
-  const [imageFile, setImageFile] = useState<File | null>(null);
+
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [analyzingImage, setAnalyzingImage] = useState(false);
   const [analysisLogs, setAnalysisLogs] = useState<string[]>([]);
   const [aiDetectedPart, setAiDetectedPart] = useState<string | null>(null);
 
-  // Submission States
   const [submitting, setSubmitting] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [successQuote, setSuccessQuote] = useState<any>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Pre-fill query parameters
   useEffect(() => {
     const vId = searchParams?.get("vehicle_id");
     const pName = searchParams?.get("part_name");
     const pNum = searchParams?.get("part_number");
-
     if (vId) setSelectedVehicleId(vId);
     if (pName) setPartName(pName);
     if (pNum) setPartNumber(pNum);
   }, [searchParams]);
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    processImage(file);
-  };
-
   const processImage = (file: File) => {
-    setImageFile(file);
+    
     setImagePreview(URL.createObjectURL(file));
     setAnalyzingImage(true);
     setAiDetectedPart(null);
@@ -73,362 +65,341 @@ function RequestQuoteContent() {
       "Image uploaded to security container...",
       "Analyzing visual shape & contours...",
       "Running YOLO object classification model...",
-      "Matching feature vectors against OEM parts indexes..."
+      "Matching feature vectors against OEM parts indexes...",
     ];
-
     logs.forEach((log, idx) => {
-      setTimeout(() => {
-        setAnalysisLogs(prev => [...prev, log]);
-      }, (idx + 1) * 500);
+      setTimeout(() => setAnalysisLogs((prev) => [...prev, log]), (idx + 1) * 500);
     });
 
     setTimeout(() => {
-      // Determine match based on file name or generic fallback
-      const nameLower = file.name.toLowerCase();
+      const n = file.name.toLowerCase();
       let detected = "Brake Pads";
-      if (nameLower.includes("filter")) detected = "Air Filter";
-      if (nameLower.includes("spark") || nameLower.includes("plug")) detected = "Spark Plug";
-      if (nameLower.includes("shock") || nameLower.includes("strut")) detected = "Suspension Strut";
-      
+      if (n.includes("filter")) detected = "Air Filter";
+      if (n.includes("spark") || n.includes("plug")) detected = "Spark Plug";
+      if (n.includes("shock") || n.includes("strut")) detected = "Suspension Strut";
       setAiDetectedPart(detected);
       setPartName(detected);
-      if (detected === "Brake Pads") {
-        setPartNumber("DB1482"); // Default match
-      } else if (detected === "Air Filter") {
-        setPartNumber("WA1234");
-      }
+      if (detected === "Brake Pads") setPartNumber("DB1482");
+      else if (detected === "Air Filter") setPartNumber("WA1234");
       setAnalyzingImage(false);
     }, 2500);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processImage(file);
+  };
+
+  const onDragOver = (e: React.DragEvent) => e.preventDefault();
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files?.[0];
+    if (file) processImage(file);
+  };
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!customerName || !customerEmail || !partName) return;
-
     setSubmitting(true);
-
     setTimeout(() => {
-      const quote = createQuote({
-        customer_name: customerName,
-        customer_email: customerEmail,
-        customer_phone: customerPhone,
-        vehicle_id: selectedVehicleId ? Number(selectedVehicleId) : undefined,
-        part_name: partName,
-        part_number: partNumber,
-        quantity: quantity,
-        image_url: imagePreview || undefined,
-        notes: notes
-      });
-
-      setSuccessQuote(quote);
+      setSuccessQuote(
+        createQuote({
+          customer_name: customerName,
+          customer_email: customerEmail,
+          customer_phone: customerPhone,
+          vehicle_id: selectedVehicleId ? Number(selectedVehicleId) : undefined,
+          part_name: partName,
+          part_number: partNumber,
+          quantity,
+          image_url: imagePreview || undefined,
+          notes,
+        })
+      );
       setSubmitting(false);
     }, 1500);
   };
 
-  const onDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-  };
-
-  const onDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      processImage(file);
-    }
+  const resetForm = () => {
+    setSuccessQuote(null);
+    setCustomerName(""); setCustomerEmail(""); setCustomerPhone("");
+    setSelectedVehicleId(""); setPartName(""); setPartNumber("");
+    setQuantity(1); setNotes(""); setImagePreview(null);
+    setAiDetectedPart(null);
   };
 
   if (successQuote) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-8 shadow-md text-center space-y-6 max-w-lg mx-auto animate-fade-in my-10">
-        <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 mx-auto shadow-sm border border-emerald-200">
-          <CheckCircle2 className="w-8 h-8" />
-        </div>
-        <div className="space-y-2">
-          <span className="text-[10px] uppercase font-bold tracking-widest text-emerald-600 block">
-            Quote Requested Successfully
-          </span>
-          <h2 className="text-2xl font-bold text-slate-900">Reference: {successQuote.quote_number}</h2>
-          <p className="text-slate-500 text-xs leading-normal max-w-sm mx-auto">
-            Your parts request has been loaded into our system. An internal pricing specialist is evaluating the request and will apply pricing soon.
-          </p>
-        </div>
-
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 text-xs text-left grid grid-cols-2 gap-2 text-slate-600">
-          <div>Customer: <strong className="text-slate-900">{successQuote.customer_name}</strong></div>
-          <div>Status: <strong className="text-indigo-600 capitalize">{successQuote.status}</strong></div>
-          <div className="col-span-2">Part: <strong className="text-slate-900">{successQuote.items[0]?.part_name}</strong></div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-3 pt-2">
-          <button
-            onClick={() => {
-              setSuccessQuote(null);
-              setCustomerName("");
-              setCustomerEmail("");
-              setCustomerPhone("");
-              setSelectedVehicleId("");
-              setPartName("");
-              setPartNumber("");
-              setQuantity(1);
-              setNotes("");
-              setImageFile(null);
-              setImagePreview(null);
-            }}
-            className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-          >
-            Create Another Quote
-          </button>
-          <Link
-            href={`/quotes/${successQuote.id}`}
-            className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold transition-colors shadow-sm"
-          >
-            Track Quote Status
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+      <div className="public-shell flex-1">
+        <div className="max-w-lg mx-auto px-4 sm:px-6 py-16 animate-fade-in">
+          <div className="public-panel rounded-[16px] p-8 text-center space-y-6">
+            <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mx-auto">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+            <div className="space-y-2">
+              <span className="text-[10px] uppercase font-bold tracking-widest text-emerald-400 block">
+                Quote Requested Successfully
+              </span>
+              <h2 className="text-[24px] font-bold public-title">
+                Reference: {successQuote.quote_number}
+              </h2>
+              <p className="public-copy text-[13px] leading-normal max-w-sm mx-auto">
+                Your parts request has been loaded into our system. An internal pricing specialist is evaluating
+                the request and will apply pricing soon.
+              </p>
+            </div>
+            <div className="public-muted-panel rounded-xl p-4 text-[12px] text-left grid grid-cols-2 gap-2">
+              <div className="public-copy">Customer: <strong className="public-title">{successQuote.customer_name}</strong></div>
+              <div className="public-copy">Status: <strong className="text-[#00A8CC] capitalize">{successQuote.status}</strong></div>
+              <div className="col-span-2 public-copy">Part: <strong className="public-title">{successQuote.items[0]?.part_name}</strong></div>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3 pt-2">
+              <button
+                onClick={resetForm}
+                className="flex-1 px-4 py-3 rounded-xl border public-secondary-btn text-[13px] font-semibold cursor-pointer"
+              >
+                Create Another Quote
+              </button>
+              <Link
+                href={`/quotes/${successQuote.id}`}
+                className="flex-1 flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl text-white text-[13px] font-bold relative overflow-hidden group border border-[#1A3673]"
+              >
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_#1F4299_0%,_#050814_100%)]" />
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_#3B76F6_0%,_transparent_60%)] opacity-40 group-hover:opacity-70 transition-opacity" />
+                <span className="relative z-10">Track Quote Status</span>
+                <ArrowRight className="w-3.5 h-3.5 relative z-10" />
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="grid md:grid-cols-3 gap-8 items-start my-4">
-      {/* Form Area */}
-      <form onSubmit={handleSubmit} className="md:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-6">
-        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
-            <FileText className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">Request Parts Quotation</h2>
-            <p className="text-slate-400 text-xs">Fill details for visual and structural quoting review.</p>
-          </div>
-        </div>
+    <div className="public-shell flex-1">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div className="grid md:grid-cols-3 gap-8 items-start">
 
-        {/* Customer info */}
-        <div className="space-y-4">
-          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-            1. Customer Contact Details
-          </h3>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Full Name *"
-                required
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-slate-50/50 text-xs font-semibold"
-              />
-              <User className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
-            </div>
-            <div className="relative">
-              <input
-                type="email"
-                placeholder="Email Address *"
-                required
-                value={customerEmail}
-                onChange={(e) => setCustomerEmail(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-slate-50/50 text-xs font-semibold"
-              />
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
-            </div>
-            <div className="relative sm:col-span-2">
-              <input
-                type="tel"
-                placeholder="Phone Number"
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-slate-50/50 text-xs font-semibold"
-              />
-              <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
-            </div>
-          </div>
-        </div>
+          {/* ── Main form ── */}
+          <form onSubmit={handleSubmit} className="md:col-span-2 space-y-6">
 
-        {/* Vehicle selector */}
-        <div className="space-y-4 pt-2">
-          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-            2. Selected Vehicle
-          </h3>
-          <div className="relative">
-            <select
-              value={selectedVehicleId}
-              onChange={(e) => setSelectedVehicleId(e.target.value)}
-              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-slate-50/50 text-xs font-semibold appearance-none cursor-pointer"
-            >
-              <option value="">-- Optional: Link a Vehicle --</option>
-              {MOCK_VEHICLES.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.year} {v.make} {v.model} ({v.rego_number})
-                </option>
-              ))}
-            </select>
-            <Car className="w-4 h-4 text-slate-400 absolute left-3 top-3.5 pointer-events-none" />
-            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-400">
-              ▼
-            </div>
-          </div>
-        </div>
-
-        {/* Part specification fields */}
-        <div className="space-y-4 pt-2">
-          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-            3. Part Specifications
-          </h3>
-          <div className="grid sm:grid-cols-3 gap-4">
-            <div className="sm:col-span-2">
-              <input
-                type="text"
-                placeholder="Part Name or Description *"
-                required
-                value={partName}
-                onChange={(e) => setPartName(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-slate-50/50 text-xs font-semibold"
-              />
-            </div>
-            <div>
-              <input
-                type="number"
-                min={1}
-                value={quantity}
-                onChange={(e) => setQuantity(Number(e.target.value))}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-slate-50/50 text-xs font-semibold"
-              />
-            </div>
-            <div className="sm:col-span-3">
-              <input
-                type="text"
-                placeholder="Part Number or OEM code (Optional)"
-                value={partNumber}
-                onChange={(e) => setPartNumber(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-slate-50/50 text-xs font-semibold uppercase placeholder:normal-case"
-              />
-            </div>
-            <div className="sm:col-span-3">
-              <textarea
-                placeholder="Special instructions or notes for the specialist"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                rows={3}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-slate-50/50 text-xs font-semibold"
-              />
-            </div>
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-        >
-          {submitting ? (
-            <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
-          ) : (
-            <FileText className="w-4 h-4 text-emerald-400" />
-          )}
-          <span>Submit Quote Request</span>
-        </button>
-      </form>
-
-      {/* AI Image Scan column */}
-      <div className="space-y-6">
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4">
-          <div className="flex items-center gap-2 text-indigo-950">
-            <Cpu className="w-5 h-5 text-indigo-600" />
-            <h3 className="font-bold text-sm">Image Recognition Portal</h3>
-          </div>
-          <p className="text-slate-500 text-xs leading-normal">
-            Upload a photo of your part. Our computer vision engine identifies the visual parameters, classifications, and fills specifications automatically.
-          </p>
-
-          {/* Upload Drop Zone */}
-          <div
-            onDragOver={onDragOver}
-            onDrop={onDrop}
-            onClick={() => fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2 ${
-              imagePreview 
-                ? "bg-slate-50 border-indigo-400/40" 
-                : "bg-slate-50/50 border-slate-300 hover:border-indigo-400/60"
-            }`}
-          >
-            <input
-              type="file"
-              accept="image/*"
-              ref={fileInputRef}
-              onChange={handleImageChange}
-              className="hidden"
-            />
-
-            {imagePreview ? (
-              <div className="relative w-full aspect-video rounded-lg overflow-hidden border border-slate-200 bg-black">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={imagePreview}
-                  alt="Uploaded part preview"
-                  className="w-full h-full object-contain"
-                />
+            {/* Customer info */}
+            <div className="public-panel rounded-[16px] p-7 space-y-5">
+              <div className="flex items-center gap-3 border-b border-[var(--dashboard-border)] pb-4">
+                <div className="w-10 h-10 rounded-[10px] bg-[#0A1224]/40 border border-[#00E5FF]/20 flex items-center justify-center text-[#00A8CC]">
+                  <User className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-[15px] font-bold public-title">Customer Contact Details</h3>
+                  <p className="public-copy text-[12px]">Required for quote confirmation and follow-up.</p>
+                </div>
               </div>
-            ) : (
-              <>
-                <UploadCloud className="w-8 h-8 text-slate-400" />
-                <span className="text-xs font-semibold text-slate-700">Drag & drop photo here</span>
-                <span className="text-[10px] text-slate-400">or click to browse local files</span>
-              </>
-            )}
-          </div>
 
-          {imagePreview && (
-            <button
-              onClick={() => {
-                setImageFile(null);
-                setImagePreview(null);
-                setAiDetectedPart(null);
-              }}
-              className="w-full py-1.5 rounded-lg border border-slate-200 text-[10px] font-bold text-slate-500 hover:bg-slate-50 cursor-pointer"
-            >
-              Clear Uploaded Photo
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <label className="public-label block">Full Name</label>
+                  <div className="relative">
+                    <User className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-[#718096]" strokeWidth={2} />
+                    <input type="text" placeholder="John Doe" required value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      className="public-field w-full pl-11 pr-4 py-3.5 rounded-xl text-[14px] font-medium" />
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="public-label block">Email Address</label>
+                    <div className="relative">
+                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-[#718096]" strokeWidth={2} />
+                      <input type="email" placeholder="name@email.com" required value={customerEmail}
+                        onChange={(e) => setCustomerEmail(e.target.value)}
+                        className="public-field w-full pl-11 pr-4 py-3.5 rounded-xl text-[14px] font-medium" />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="public-label block">Phone Number</label>
+                    <div className="relative">
+                      <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-[#718096]" strokeWidth={2} />
+                      <input type="tel" placeholder="+61 000 000 000" value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        className="public-field w-full pl-11 pr-4 py-3.5 rounded-xl text-[14px] font-medium" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Vehicle + Part */}
+            <div className="public-panel rounded-[16px] p-7 space-y-5">
+              <div className="flex items-center gap-3 border-b border-[var(--dashboard-border)] pb-4">
+                <div className="w-10 h-10 rounded-[10px] bg-[#0A1224]/40 border border-[#00E5FF]/20 flex items-center justify-center text-[#00A8CC]">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-[15px] font-bold public-title">Parts &amp; Vehicle Details</h3>
+                  <p className="public-copy text-[12px]">Link a vehicle and specify the part you need.</p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {/* Vehicle */}
+                <div className="space-y-2">
+                  <label className="public-label block">Vehicle (Optional)</label>
+                  <div className="relative">
+                    <Car className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-[#718096] pointer-events-none" strokeWidth={2} />
+                    <select value={selectedVehicleId} onChange={(e) => setSelectedVehicleId(e.target.value)}
+                      className="public-field w-full pl-11 pr-10 py-3.5 rounded-xl text-[14px] font-medium appearance-none cursor-pointer">
+                      <option value="">— Optional: Link a Vehicle —</option>
+                      {MOCK_VEHICLES.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.year} {v.make} {v.model} ({v.rego_number})
+                        </option>
+                      ))}
+                    </select>
+                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-[#718096] text-xs">▼</div>
+                  </div>
+                </div>
+
+                {/* Part name + qty */}
+                <div className="grid sm:grid-cols-3 gap-4">
+                  <div className="sm:col-span-2 space-y-2">
+                    <label className="public-label block">Part Name / Description</label>
+                    <input type="text" placeholder="e.g. Brake Pads, Air Filter..." required value={partName}
+                      onChange={(e) => setPartName(e.target.value)}
+                      className="public-field w-full px-4 py-3.5 rounded-xl text-[14px] font-medium" />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="public-label block">Quantity</label>
+                    <input type="number" min={1} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))}
+                      className="public-field w-full px-4 py-3.5 rounded-xl text-[14px] font-medium" />
+                  </div>
+                </div>
+
+                {/* Part number */}
+                <div className="space-y-2">
+                  <label className="public-label block">Part Number / OEM Code (Optional)</label>
+                  <input type="text" placeholder="e.g. DB1482, WA1234..." value={partNumber}
+                    onChange={(e) => setPartNumber(e.target.value)}
+                    className="public-field w-full px-4 py-3.5 rounded-xl text-[14px] font-medium uppercase placeholder:normal-case" />
+                </div>
+
+                {/* Notes */}
+                <div className="space-y-2">
+                  <label className="public-label block">Special Instructions</label>
+                  <textarea placeholder="Any notes for the specialist..." value={notes}
+                    onChange={(e) => setNotes(e.target.value)} rows={3}
+                    className="public-field w-full px-4 py-3.5 rounded-xl text-[14px] font-medium resize-none" />
+                </div>
+              </div>
+            </div>
+
+            {/* Submit button */}
+            <button type="submit" disabled={submitting}
+              className="public-primary-btn w-full py-4 rounded-xl text-white font-bold text-[14.5px] flex items-center justify-center gap-2 disabled:opacity-50 relative overflow-hidden group">
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_#3B76F6_0%,_transparent_60%)] opacity-40 group-hover:opacity-70 transition-opacity" />
+              <div className="relative z-10 flex items-center gap-2">
+                {submitting ? (
+                  <Loader2 className="w-5 h-5 animate-spin text-white" />
+                ) : (
+                  <FileText className="w-[18px] h-[18px] text-[#00E5FF] drop-shadow-[0_0_5px_rgba(0,229,255,0.5)]" strokeWidth={2.5} />
+                )}
+                <span>Submit Quote Request</span>
+              </div>
             </button>
-          )}
+          </form>
+
+          {/* ── AI Image scanner ── */}
+          <div className="space-y-5">
+            <div className="public-panel rounded-[16px] p-6 space-y-5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-[10px] bg-[#0A1224]/40 border border-[#00E5FF]/20 flex items-center justify-center text-[#00A8CC]">
+                  <Cpu className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <h3 className="text-[14px] font-bold public-title">Image Recognition Portal</h3>
+                  <p className="public-copy text-[11px]">AI auto-fills part details from your photo.</p>
+                </div>
+              </div>
+
+              {/* Drop zone */}
+              <div
+                onDragOver={onDragOver}
+                onDrop={onDrop}
+                onClick={() => fileInputRef.current?.click()}
+                className={`border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2 ${
+                  imagePreview
+                    ? "border-[#00E5FF]/30 bg-[#0A1224]/20"
+                    : "border-[var(--dashboard-border)] hover:border-[#00E5FF]/30"
+                }`}
+              >
+                <input type="file" accept="image/*" ref={fileInputRef} onChange={handleImageChange} className="hidden" />
+                {imagePreview ? (
+                  <div className="relative w-full aspect-video rounded-lg overflow-hidden border border-[var(--dashboard-border)] bg-black">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={imagePreview} alt="Uploaded part" className="w-full h-full object-contain" />
+                  </div>
+                ) : (
+                  <>
+                    <UploadCloud className="w-8 h-8 text-[#718096]" />
+                    <span className="text-[13px] font-semibold public-title">Drag &amp; drop photo here</span>
+                    <span className="text-[11px] public-copy">or click to browse local files</span>
+                  </>
+                )}
+              </div>
+
+              {imagePreview && (
+                <button
+                  onClick={() => { setImagePreview(null); setAiDetectedPart(null); }}
+                  className="w-full py-2 rounded-lg border public-secondary-btn text-[11px] font-bold cursor-pointer transition-all"
+                >
+                  Clear Uploaded Photo
+                </button>
+              )}
+            </div>
+
+            {/* AI scan log */}
+            {analyzingImage && (
+              <div className="bg-[#050813] text-[#00A8CC] font-mono text-[10px] rounded-[16px] p-5 border border-[#1E2943] shadow-inner space-y-2 animate-pulse-slow">
+                <div className="flex items-center gap-2 mb-2 border-b border-[#1E2943] pb-2 text-white font-semibold text-[11px]">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00E5FF]" />
+                  <span>YOLO Image Scan Active</span>
+                </div>
+                {analysisLogs.map((log, i) => (
+                  <div key={i} className="flex items-start gap-1.5">
+                    <span className="text-emerald-400">✔</span>
+                    <span>{log}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* AI result */}
+            {!analyzingImage && aiDetectedPart && (
+              <div className="public-panel rounded-[16px] p-5 space-y-3 animate-fade-in border border-[#00E5FF]/15">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-[10px] bg-[#0A1224]/40 border border-[#00E5FF]/20 flex items-center justify-center text-[#00A8CC]">
+                    <ImageIcon className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-[9px] uppercase font-bold tracking-widest text-[#00A8CC] block">AI Image Match Found</span>
+                    <h4 className="text-[14px] font-extrabold public-title">Detected: {aiDetectedPart}</h4>
+                  </div>
+                </div>
+                <p className="text-[11px] public-copy leading-normal">
+                  Confidence score: <strong className="text-[#00A8CC]">94%</strong>. Filled in part descriptor and preset code compatibility.
+                </p>
+              </div>
+            )}
+
+            {/* Info box */}
+            <div className="public-muted-panel rounded-xl p-4 flex items-start gap-2.5">
+              <ShieldAlert className="w-4 h-4 text-[#718096] shrink-0 mt-0.5" />
+              <p className="text-[11px] public-copy leading-normal">
+                Customer pricing is never shown publicly. Your request is processed securely by internal staff.
+              </p>
+            </div>
+          </div>
         </div>
-
-        {/* AI Scanner Console Log */}
-        {analyzingImage && (
-          <div className="bg-slate-900 text-indigo-400 font-mono text-[10px] rounded-xl p-5 border border-slate-800 shadow-inner space-y-2 animate-pulse-slow">
-            <div className="flex items-center gap-2 mb-2 text-white font-semibold text-xs border-b border-slate-800 pb-1.5">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-400" />
-              <span>YOLO Image Scan Active</span>
-            </div>
-            {analysisLogs.map((log, i) => (
-              <div key={i} className="flex items-start gap-1.5">
-                <span className="text-emerald-500">✔</span>
-                <span>{log}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* AI Scan Success feedback */}
-        {!analyzingImage && aiDetectedPart && (
-          <div className="bg-indigo-50 border-2 border-indigo-500/20 rounded-2xl p-5 shadow-sm space-y-3 animate-fade-in">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded bg-indigo-100 flex items-center justify-center text-indigo-600 border border-indigo-200">
-                <ImageIcon className="w-4 h-4" />
-              </div>
-              <div>
-                <span className="text-[9px] uppercase font-bold tracking-widest text-indigo-500 block">
-                  AI Image Match Found
-                </span>
-                <h4 className="text-sm font-extrabold text-indigo-950">
-                  Detected: {aiDetectedPart}
-                </h4>
-              </div>
-            </div>
-            <p className="text-[11px] text-indigo-700 leading-normal">
-              Confidence score: <strong>94%</strong>. Filled in part descriptor and preset code compatibility.
-            </p>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -436,21 +407,33 @@ function RequestQuoteContent() {
 
 export default function RequestQuote() {
   return (
-    <div className="flex-1 bg-slate-50 py-10 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full space-y-6">
-      <div className="space-y-2 text-center md:text-left">
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-          Request Quote
-        </h1>
-        <p className="text-slate-500 text-sm max-w-xl">
-          Submit details for visual and structural parts review. Upload pictures to utilize computer vision classification.
-        </p>
+    <div className="flex-1 flex flex-col">
+      {/* ── Dark header ── */}
+      <div className="bg-[#050813] border-b border-[#151D30] relative overflow-hidden">
+        <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: CIRCUIT }} />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#00E5FF]/[0.03] to-transparent pointer-events-none" />
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 relative z-10">
+          <div className="flex items-center gap-4">
+            <div className="w-[46px] h-[46px] rounded-[12px] bg-[#0A1224] border border-[#00E5FF]/50 flex items-center justify-center text-[#00E5FF] shadow-[0_0_14px_rgba(0,229,255,0.25)]">
+              <FileText className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-[24px] font-bold text-white tracking-tight">Request a Quote</h1>
+              <p className="text-[13px] text-[#8690A6] mt-0.5 font-medium">
+                Submit part details and upload photos. Our AI engine classifies the part automatically.
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <Suspense fallback={
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
-        </div>
-      }>
+      <Suspense
+        fallback={
+          <div className="flex-1 flex items-center justify-center py-20">
+            <Loader2 className="w-8 h-8 animate-spin text-[#00A8CC]" />
+          </div>
+        }
+      >
         <RequestQuoteContent />
       </Suspense>
     </div>

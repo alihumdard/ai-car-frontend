@@ -1,20 +1,100 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Compass, Shield, User, LayoutDashboard, Wrench, FileText, CheckCircle2, Sun, Moon } from "lucide-react";
+import { Compass, Shield, User, LayoutDashboard, Wrench, FileText, CheckCircle2, Sun, Moon, LogOut, Loader2 } from "lucide-react";
 import { useTheme } from "@/lib/ThemeContext";
+import { API_ENDPOINTS, apiUrl } from "@/lib/api";
+
+type AuthUser = {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  status: string;
+};
 
 export default function Navbar() {
   const pathname = usePathname() || "/";
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authRoles, setAuthRoles] = useState<string[]>([]);
+  const [logoutLoading, setLogoutLoading] = useState(false);
 
   const isSeller = pathname.startsWith("/seller");
   const isAdmin = pathname.startsWith("/admin");
   const isInternal = isSeller || isAdmin;
 
   const isDark = theme === "dark";
+  const normalizedRoles = authRoles.map((role) => role.toLowerCase());
+  const canAccessAdmin = normalizedRoles.includes("admin") || normalizedRoles.includes("super_admin");
+  const canAccessSeller = normalizedRoles.includes("seller_staff");
+
+  const loadAuthUser = () => {
+    const storedUser = localStorage.getItem("auth_user");
+    const storedRoles = localStorage.getItem("auth_roles");
+    const token = localStorage.getItem("auth_token");
+
+    if (!storedUser || !token) {
+      setAuthUser(null);
+      setAuthRoles([]);
+      return;
+    }
+
+    try {
+      setAuthUser(JSON.parse(storedUser) as AuthUser);
+      setAuthRoles(storedRoles ? JSON.parse(storedRoles) : []);
+    } catch {
+      setAuthUser(null);
+      setAuthRoles([]);
+    }
+  };
+
+  const clearAuthSession = () => {
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("auth_user");
+    localStorage.removeItem("auth_roles");
+    setAuthUser(null);
+    setAuthRoles([]);
+    window.dispatchEvent(new Event("auth-changed"));
+  };
+
+  const handleLogout = async () => {
+    const token = localStorage.getItem("auth_token");
+
+    setLogoutLoading(true);
+
+    try {
+      if (token) {
+        await fetch(apiUrl(API_ENDPOINTS.auth.logout), {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+      }
+    } finally {
+      clearAuthSession();
+      setLogoutLoading(false);
+      router.push("/login");
+    }
+  };
+
+  useEffect(() => {
+    loadAuthUser();
+
+    const handleAuthChange = () => loadAuthUser();
+    window.addEventListener("auth-changed", handleAuthChange);
+    window.addEventListener("storage", handleAuthChange);
+
+    return () => {
+      window.removeEventListener("auth-changed", handleAuthChange);
+      window.removeEventListener("storage", handleAuthChange);
+    };
+  }, []);
 
   return (
     <header
@@ -23,7 +103,9 @@ export default function Navbar() {
           ? isDark
             ? "bg-brand-dark/90 text-white border-brand-dark-border"
             : "bg-white text-slate-800 border-slate-200 shadow-sm"
-          : "bg-white/80 backdrop-blur-md text-slate-800 border-slate-200"
+          : isDark
+            ? "bg-[#050813]/90 backdrop-blur-md text-white border-[#151D30]"
+            : "bg-white/90 backdrop-blur-md text-slate-800 border-slate-200 shadow-sm"
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -35,14 +117,16 @@ export default function Navbar() {
                 ? isDark
                   ? "bg-gradient-to-tr from-brand-teal-500 to-indigo-600 shadow-[0_0_15px_rgba(6,182,212,0.4)]"
                   : "bg-gradient-to-tr from-indigo-600 to-indigo-800 shadow-md"
-                : "bg-slate-900"
+                : isDark
+                  ? "bg-[#0A1224] border border-[#00E5FF]/50 shadow-[0_0_12px_rgba(0,229,255,0.2)] text-[#00E5FF]"
+                  : "bg-slate-900"
             }`}
           >
             Ω
           </div>
           <Link href="/" className="font-semibold text-lg tracking-tight">
-            <span>Apex</span>
-            <span className={isInternal ? (isDark ? "text-brand-teal-500" : "text-indigo-600") : "text-indigo-600"}>Parts</span>
+            <span className={!isInternal && isDark ? "text-white" : ""}>Apex</span>
+            <span className={isInternal ? (isDark ? "text-brand-teal-500" : "text-indigo-600") : isDark ? "text-[#00A8CC]" : "text-indigo-600"}>Parts</span>
             {isInternal && (
               <span className={`ml-1.5 px-1.5 py-0.5 text-xs uppercase font-bold tracking-wider rounded border ${
                 isDark 
@@ -58,42 +142,27 @@ export default function Navbar() {
         {/* Desktop Public Navigation */}
         {!isInternal && (
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
-            <Link
-              href="/vin-lookup"
-              className={`transition-colors hover:text-indigo-600 flex items-center gap-1.5 ${
-                pathname === "/vin-lookup" ? "text-indigo-600 font-semibold" : "text-slate-600"
-              }`}
-            >
-              <Compass className="w-4 h-4" />
-              VIN Lookup
-            </Link>
-            <Link
-              href="/compatibility"
-              className={`transition-colors hover:text-indigo-600 flex items-center gap-1.5 ${
-                pathname === "/compatibility" ? "text-indigo-600 font-semibold" : "text-slate-600"
-              }`}
-            >
-              <Wrench className="w-4 h-4" />
-              Compatibility Check
-            </Link>
-            <Link
-              href="/request-quote"
-              className={`transition-colors hover:text-indigo-600 flex items-center gap-1.5 ${
-                pathname === "/request-quote" ? "text-indigo-600 font-semibold" : "text-slate-600"
-              }`}
-            >
-              <FileText className="w-4 h-4" />
-              Request Quote
-            </Link>
-            <Link
-              href="/quotes"
-              className={`transition-colors hover:text-indigo-600 flex items-center gap-1.5 ${
-                pathname.startsWith("/quotes") ? "text-indigo-600 font-semibold" : "text-slate-600"
-              }`}
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              Track Quotes
-            </Link>
+            {[
+              { href: "/vin-lookup", label: "VIN Lookup", icon: Compass, active: pathname === "/vin-lookup" },
+              { href: "/compatibility", label: "Compatibility", icon: Wrench, active: pathname === "/compatibility" },
+              { href: "/request-quote", label: "Request Quote", icon: FileText, active: pathname === "/request-quote" },
+              { href: "/quotes", label: "Track Quotes", icon: CheckCircle2, active: pathname.startsWith("/quotes") },
+            ].map(({ href, label, icon: Icon, active }) => (
+              <Link
+                key={href}
+                href={href}
+                className={`transition-colors flex items-center gap-1.5 ${
+                  active
+                    ? "text-[#00A8CC] font-semibold"
+                    : isDark
+                      ? "text-[#8690A6] hover:text-[#00A8CC]"
+                      : "text-slate-600 hover:text-[#00A8CC]"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                {label}
+              </Link>
+            ))}
           </nav>
         )}
 
@@ -114,7 +183,7 @@ export default function Navbar() {
                 {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
               </button>
 
-              {isSeller && (
+              {isSeller && canAccessAdmin && (
                 <Link
                   href="/admin/pricing-rules"
                   className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
@@ -141,32 +210,68 @@ export default function Navbar() {
                 </Link>
               )}
               <button
-                onClick={() => router.push("/")}
+                onClick={authUser ? handleLogout : () => router.push("/")}
+                disabled={logoutLoading}
                 className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors shadow-sm cursor-pointer ${
                   isDark
                     ? "bg-white text-brand-dark hover:bg-slate-100"
                     : "bg-slate-900 text-white hover:bg-slate-800"
                 }`}
               >
-                <User className="w-3.5 h-3.5" />
-                Customer View
+                {logoutLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : authUser ? <LogOut className="w-3.5 h-3.5" /> : <User className="w-3.5 h-3.5" />}
+                {authUser ? "Logout" : "Customer View"}
               </button>
             </>
           ) : (
             <>
-              <Link
-                href="/login"
-                className="text-xs font-bold text-slate-600 hover:text-slate-950 transition-colors px-2.5 py-1.5 rounded-lg"
-              >
-                Sign In
-              </Link>
+              {/* Theme toggle for public pages */}
               <button
-                onClick={() => router.push("/seller/dashboard")}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-brand-dark text-white border border-transparent hover:bg-slate-800 transition-all shadow-sm cursor-pointer hover:shadow-md hover:-translate-y-0.5"
+                onClick={toggleTheme}
+                aria-label="Toggle theme"
+                className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                  isDark
+                    ? "bg-white/5 border-[#1E2943] hover:bg-white/10 text-slate-300"
+                    : "bg-slate-100 border-slate-200 hover:bg-slate-200 text-slate-600"
+                }`}
               >
-                <LayoutDashboard className="w-3.5 h-3.5 text-brand-teal-500" />
-                Seller Workspace
+                {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
               </button>
+
+              {authUser ? (
+                <button
+                  onClick={handleLogout}
+                  disabled={logoutLoading}
+                  className={`text-xs font-bold transition-colors px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 disabled:opacity-60 ${isDark ? "text-[#8690A6] hover:text-white" : "text-slate-600 hover:text-slate-950"}`}
+                >
+                  {logoutLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogOut className="w-3.5 h-3.5" />}
+                  Logout
+                </button>
+              ) : (
+                <Link
+                  href="/login"
+                  className={`text-xs font-bold transition-colors px-2.5 py-1.5 rounded-lg ${isDark ? "text-[#8690A6] hover:text-white" : "text-slate-600 hover:text-slate-950"}`}
+                >
+                  Sign In
+                </Link>
+              )}
+              {authUser && canAccessAdmin && (
+                <button
+                  onClick={() => router.push("/admin/pricing-rules")}
+                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-brand-dark text-white border border-transparent hover:bg-slate-800 transition-all shadow-sm cursor-pointer hover:shadow-md hover:-translate-y-0.5"
+                >
+                  <Shield className="w-3.5 h-3.5 text-brand-teal-500" />
+                  Admin Workspace
+                </button>
+              )}
+              {authUser && !canAccessAdmin && canAccessSeller && (
+                <button
+                  onClick={() => router.push("/seller/dashboard")}
+                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold bg-brand-dark text-white border border-transparent hover:bg-slate-800 transition-all shadow-sm cursor-pointer hover:shadow-md hover:-translate-y-0.5"
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5 text-brand-teal-500" />
+                  Seller Workspace
+                </button>
+              )}
             </>
           )}
         </div>
