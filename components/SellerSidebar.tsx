@@ -14,11 +14,18 @@ import {
 } from "lucide-react";
 import { getQuotes } from "@/lib/mockDatabase";
 import { useTheme } from "@/lib/ThemeContext";
+import { getAuthRoles } from "@/lib/authFetch";
 
 export default function SellerSidebar() {
   const pathname = usePathname() || "/";
   const { theme } = useTheme();
   const [pendingCount, setPendingCount] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    const roles = getAuthRoles();
+    setIsAdmin(roles.includes("admin") || roles.includes("superadmin"));
+  }, []);
 
   const isDark = theme === "dark";
 
@@ -134,7 +141,7 @@ export default function SellerSidebar() {
           </ul>
         </div>
 
-        <div>
+        {isAdmin && <div>
           <h3 className={`px-3 text-xs font-bold uppercase tracking-wider mb-3 ${isDark ? "text-slate-500" : "text-slate-400"}`}>
             Administration
           </h3>
@@ -173,7 +180,7 @@ export default function SellerSidebar() {
               );
             })}
           </ul>
-        </div>
+        </div>}
       </div>
 
       {/* Footer System Status */}
