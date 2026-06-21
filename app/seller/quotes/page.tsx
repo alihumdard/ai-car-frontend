@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { 
-  getQuotes, 
-  Quote 
-} from "@/lib/mockDatabase";
+import { authFetch } from "@/lib/authFetch";
+import { API_ENDPOINTS } from "@/lib/api";
+type QuoteItem = { id: number; part_name: string; part_number?: string; quantity: number };
+type Quote = { id: number; quote_number: string; status: string; customer_name: string; customer_email: string; created_at: string; items: QuoteItem[]; vehicle?: { make: string; model: string; year?: number | null } | null };
 import { 
   Search, 
   Car, 
@@ -26,8 +26,14 @@ export default function SellerQuotesCRM() {
   const isDark = theme === "dark";
 
   useEffect(() => {
-    setQuotes(getQuotes());
-  }, []);
+    const params = new URLSearchParams();
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    if (searchQuery) params.set("search", searchQuery);
+    authFetch(`${API_ENDPOINTS.seller.quotes}?${params.toString()}`)
+      .then((r) => r.json())
+      .then((d) => setQuotes(d.data ?? []))
+      .catch(() => setQuotes([]));
+  }, [statusFilter, searchQuery]);
 
   const getStatusBadge = (status: Quote["status"]) => {
     switch (status) {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Compass, Shield, User, LayoutDashboard, Wrench, FileText, CheckCircle2, Sun, Moon, LogOut, Loader2 } from "lucide-react";
+import { Compass, Shield, User, LayoutDashboard, Wrench, FileText, CheckCircle2, Sun, Moon, LogOut, Loader2, GitMerge } from "lucide-react";
 import { useTheme } from "@/lib/ThemeContext";
 import { API_ENDPOINTS, apiUrl } from "@/lib/api";
 
@@ -143,10 +143,11 @@ export default function Navbar() {
         {!isInternal && (
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
             {[
-              { href: "/vin-lookup", label: "VIN Lookup", icon: Compass, active: pathname === "/vin-lookup" },
-              { href: "/compatibility", label: "Compatibility", icon: Wrench, active: pathname === "/compatibility" },
-              { href: "/request-quote", label: "Request Quote", icon: FileText, active: pathname === "/request-quote" },
-              { href: "/quotes", label: "Track Quotes", icon: CheckCircle2, active: pathname.startsWith("/quotes") },
+              { href: "/vin-lookup",    label: "VIN Lookup",    icon: Compass,    active: pathname === "/vin-lookup" },
+              { href: "/compatibility", label: "Compatibility",  icon: Wrench,     active: pathname === "/compatibility" },
+              { href: "/interchange",   label: "Interchange",    icon: GitMerge,   active: pathname === "/interchange" },
+              { href: "/request-quote", label: "Request Quote",  icon: FileText,   active: pathname === "/request-quote" },
+              { href: "/quotes",        label: "Track Quotes",   icon: CheckCircle2, active: pathname.startsWith("/quotes") },
             ].map(({ href, label, icon: Icon, active }) => (
               <Link
                 key={href}

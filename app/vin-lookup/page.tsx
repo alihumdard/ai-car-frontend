@@ -3,19 +3,27 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  Search,
-  Compass,
-  ArrowRight,
-  Info,
-  CheckCircle2,
-  AlertTriangle,
-  Loader2,
-  Wrench,
-  FileText,
+  Search, Compass, ArrowRight, Info, CheckCircle2,
+  AlertTriangle, Loader2, Wrench, FileText,
 } from "lucide-react";
-import { vinLookup, MOCK_VEHICLES, Vehicle } from "@/lib/mockDatabase";
+import { authFetch } from "@/lib/authFetch";
+import { API_ENDPOINTS } from "@/lib/api";
+import { MOCK_VEHICLES } from "@/lib/mockDatabase";
 
 const CIRCUIT = `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z' fill='%232DE0F4' fill-opacity='0.4'/%3E%3C/g%3E%3C/svg%3E")`;
+
+type Vehicle = {
+  id: number;
+  vin?: string;
+  rego_number?: string;
+  make: string;
+  model: string;
+  year: number | null;
+  engine?: string;
+  transmission?: string;
+  body_type?: string;
+  variant?: string;
+};
 
 export default function VinLookup() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -23,14 +31,16 @@ export default function VinLookup() {
   const [loadingSteps, setLoadingSteps] = useState<string[]>([]);
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
   const [searched, setSearched] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSearch = (queryStr: string) => {
-    const target = queryStr || searchQuery;
-    if (!target.trim()) return;
+  const handleSearch = async (queryStr: string) => {
+    const target = (queryStr || searchQuery).trim();
+    if (!target) return;
 
     setLoading(true);
     setSearched(false);
     setVehicle(null);
+    setError("");
     setLoadingSteps([]);
 
     const steps = [
@@ -39,19 +49,37 @@ export default function VinLookup() {
       "Decoding variant codes & chassis model...",
       "Compiling specification manifest...",
     ];
-
     steps.forEach((step, idx) => {
       setTimeout(() => setLoadingSteps((prev) => [...prev, step]), (idx + 1) * 450);
     });
 
-    setTimeout(() => {
-      setVehicle(vinLookup(target));
-      setLoading(false);
+    try {
+      const isVin = target.length === 17 && /^[A-HJ-NPR-Z0-9]{17}$/i.test(target);
+      const body = isVin ? { vin: target } : { rego_number: target };
+
+      const res = await authFetch(API_ENDPOINTS.customer.vinLookup, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.message || "Vehicle lookup failed.");
+        setSearched(true);
+      } else {
+        setVehicle(data.vehicle);
+        setSearched(true);
+      }
+    } catch {
+      setError("Could not reach the server. Please check your connection.");
       setSearched(true);
-    }, 2200);
+    } finally {
+      setTimeout(() => setLoading(false), 2200);
+    }
   };
 
-  const selectDemo = (item: Vehicle) => {
+  const selectDemo = (item: { rego_number?: string; vin?: string; make: string; model: string }) => {
     const val = item.rego_number || item.vin || "";
     setSearchQuery(val);
     handleSearch(val);
@@ -59,8 +87,6 @@ export default function VinLookup() {
 
   return (
     <div className="flex-1 flex flex-col">
-
-      {/* ── Dark page header ── */}
       <div className="bg-[#050813] border-b border-[#151D30] relative overflow-hidden">
         <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: CIRCUIT }} />
         <div className="absolute inset-0 bg-gradient-to-br from-[#00E5FF]/[0.03] to-transparent pointer-events-none" />
@@ -79,11 +105,9 @@ export default function VinLookup() {
         </div>
       </div>
 
-      {/* ── Content ── */}
       <div className="public-shell flex-1">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
 
-          {/* Search card */}
           <div className="public-panel rounded-[16px] p-7 space-y-6">
             <div className="space-y-2">
               <label className="public-label block">Vehicle Identifier</label>
@@ -111,7 +135,6 @@ export default function VinLookup() {
               </div>
             </div>
 
-            {/* Demo vehicles */}
             <div className="space-y-2 pt-1">
               <span className="public-label block">Click a demo vehicle to try:</span>
               <div className="flex flex-wrap gap-2">
@@ -128,7 +151,6 @@ export default function VinLookup() {
             </div>
           </div>
 
-          {/* Loading terminal */}
           {loading && (
             <div className="bg-[#050813] text-[#00A8CC] font-mono text-xs rounded-[16px] p-6 border border-[#1E2943] shadow-inner space-y-2">
               <div className="flex items-center gap-2 mb-3 border-b border-[#1E2943] pb-3">
@@ -144,10 +166,8 @@ export default function VinLookup() {
             </div>
           )}
 
-          {/* Results */}
           {searched && vehicle && (
             <div className="public-panel rounded-[16px] overflow-hidden shadow-md animate-fade-in border-[1.5px] border-[#00E5FF]/10">
-              {/* Header */}
               <div className="bg-[#050813] text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden">
                 <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: CIRCUIT }} />
                 <div className="relative z-10">
@@ -166,12 +186,11 @@ export default function VinLookup() {
                 </span>
               </div>
 
-              {/* Spec grid */}
               <div className="p-6 grid sm:grid-cols-2 gap-4 border-b border-[var(--dashboard-border)]">
                 {[
                   { label: "Manufacturer Make", value: vehicle.make },
                   { label: "Model Family", value: vehicle.model },
-                  { label: "Year of Manufacture", value: vehicle.year },
+                  { label: "Year of Manufacture", value: vehicle.year ?? "Unknown" },
                   { label: "Engine Code & Configuration", value: vehicle.engine || "Unknown" },
                   { label: "Transmission Type", value: vehicle.transmission || "Unknown" },
                   { label: "Body Type", value: vehicle.body_type || "Unknown" },
@@ -184,7 +203,6 @@ export default function VinLookup() {
                 ))}
               </div>
 
-              {/* Actions */}
               <div className="p-5 flex flex-col sm:flex-row items-center justify-end gap-3">
                 <Link
                   href={`/compatibility?vehicle_id=${vehicle.id}`}
@@ -207,22 +225,18 @@ export default function VinLookup() {
             </div>
           )}
 
-          {/* No result */}
           {searched && !vehicle && (
             <div className="public-panel rounded-[16px] p-5 flex items-start gap-3 border border-amber-500/20">
               <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <h4 className="font-bold text-sm public-title">Vehicle Identification Failed</h4>
                 <p className="text-[12px] public-copy leading-normal">
-                  We could not locate records for{" "}
-                  <strong className="uppercase font-mono">"{searchQuery}"</strong> in our databases.
-                  Please verify the registration number or VIN code and try again.
+                  {error || `We could not locate records for "${searchQuery}" in our databases. Please verify the registration number or VIN code and try again.`}
                 </p>
               </div>
             </div>
           )}
 
-          {/* Helper */}
           <div className="public-muted-panel rounded-xl p-4 flex items-start gap-2.5">
             <Info className="w-4 h-4 text-[#718096] shrink-0 mt-0.5" />
             <p className="text-[11px] public-copy leading-normal">

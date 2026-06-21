@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { calculateAiPricing } from "@/lib/mockDatabase";
-import { 
-  DollarSign, 
-  Search, 
-  Cpu, 
+import { authFetch } from "@/lib/authFetch";
+import { API_ENDPOINTS } from "@/lib/api";
+import {
+  Search,
+  Cpu,
   Loader2, 
   Info,
   CheckCircle2,
@@ -18,26 +18,45 @@ import { useTheme } from "@/lib/ThemeContext";
 export default function ManualPriceLookup() {
   const { theme } = useTheme();
   const [partName, setPartName] = useState("");
-  const [costPrice, setCostPrice] = useState("");
   const [vinNumber, setVinNumber] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
 
   const isDark = theme === "dark";
 
-  const handleLookup = (e: React.FormEvent) => {
+  const handleLookup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!partName || !costPrice) return;
-
+    if (!partName) return;
     setLoading(true);
     setResult(null);
-
-    // Simulate database lookup delay
-    setTimeout(() => {
-      const res = calculateAiPricing(partName, Number(costPrice));
-      setResult(res);
+    try {
+      const res = await authFetch(API_ENDPOINTS.seller.priceLookup, {
+        method: "POST",
+        body: JSON.stringify({
+          part_name: partName,
+          condition: "new",
+          ...(vinNumber ? { vin: vinNumber } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        const p = data.pricing;
+        setResult({
+          ...p,
+          fast_sale_price:      Number(p.fast_sale_price),
+          market_average_price: Number(p.market_average_price),
+          recommended_price:    Number(p.recommended_price),
+          premium_price:        Number(p.premium_price),
+          margin_percent:       Number(p.margin_percent),
+        });
+      } else {
+        alert(data.message || "Price lookup failed.");
+      }
+    } catch {
+      alert("Could not reach the server.");
+    } finally {
       setLoading(false);
-    }, 1000);
+    }
   };
 
   return (
@@ -78,28 +97,6 @@ export default function ManualPriceLookup() {
               />
             </div>
 
-            {/* Base Supplier Cost */}
-            <div className="space-y-2">
-              <label className="text-slate-400 block">Supplier Cost Price ($) *</label>
-              <div className="relative">
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  placeholder="0.00"
-                  required
-                  value={costPrice}
-                  onChange={(e) => setCostPrice(e.target.value)}
-                  className={`w-full pl-9 pr-3 py-2.5 rounded-xl border focus:outline-none focus:ring-2 text-xs font-bold font-mono transition-colors ${
-                    isDark
-                      ? "border-slate-700 focus:ring-brand-teal-500/20 focus:border-brand-teal-500 bg-slate-900 text-white"
-                      : "border-slate-300 focus:ring-indigo-500/25 focus:border-indigo-600 bg-slate-50 text-slate-900"
-                  }`}
-                />
-                <DollarSign className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" />
-              </div>
-            </div>
-
             {/* Vin code */}
             <div className="space-y-2">
               <label className="text-slate-400 block">Vehicle VIN (Optional)</label>
@@ -119,7 +116,7 @@ export default function ManualPriceLookup() {
 
           <button
             type="submit"
-            disabled={loading || !partName || !costPrice}
+            disabled={loading || !partName}
             className={`w-full py-3 rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
               isDark
                 ? "bg-brand-teal-500 hover:bg-brand-teal-600 text-brand-dark shadow-brand-teal-500/10"
@@ -254,7 +251,7 @@ export default function ManualPriceLookup() {
                 <Cpu className={`w-5 h-5 shrink-0 mt-0.5 animate-pulse ${isDark ? "text-brand-teal-500" : "text-indigo-500"}`} />
                 <div className="space-y-1">
                   <strong className={`block ${isDark ? "text-white" : "text-slate-900"}`}>AI Pricing Strategy Justification:</strong>
-                  <p>{result.justification}</p>
+                  <p>{result.justification ?? `Pricing calculated using ${result.calculation_method ?? "market analysis"} with ${result.confidence_score}% confidence.`}</p>
                 </div>
               </div>
             </div>

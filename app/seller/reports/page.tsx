@@ -23,7 +23,8 @@ import {
   Clock, 
   Loader2 
 } from "lucide-react";
-import { getDashboardStats } from "@/lib/mockDatabase";
+import { authFetch } from "@/lib/authFetch";
+import { API_ENDPOINTS } from "@/lib/api";
 import { useTheme } from "@/lib/ThemeContext";
 
 const MOCK_CONVERSIONS_DATA = [
@@ -61,7 +62,10 @@ export default function SellerReports() {
 
   useEffect(() => {
     setMounted(true);
-    setStats(getDashboardStats());
+    authFetch(API_ENDPOINTS.seller.reports)
+      .then((r) => r.json())
+      .then((d) => setStats({ ...d, conversionRate: d.conversion_rate_percent ?? 0 }))
+      .catch(() => setStats({}));
   }, []);
 
   if (!mounted || !stats) {

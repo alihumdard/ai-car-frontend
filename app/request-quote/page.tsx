@@ -17,7 +17,8 @@ import {
   Image as ImageIcon,
   ShieldAlert,
 } from "lucide-react";
-import { createQuote, MOCK_VEHICLES } from "@/lib/mockDatabase";
+import { authFetch } from "@/lib/authFetch";
+import { API_ENDPOINTS } from "@/lib/api";
 
 
 const CIRCUIT = `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z' fill='%232DE0F4' fill-opacity='0.4'/%3E%3C/g%3E%3C/svg%3E")`;
@@ -97,26 +98,35 @@ function RequestQuoteContent() {
     if (file) processImage(file);
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!customerName || !customerEmail || !partName) return;
     setSubmitting(true);
-    setTimeout(() => {
-      setSuccessQuote(
-        createQuote({
+    try {
+      const res = await authFetch(API_ENDPOINTS.customer.quotes, {
+        method: "POST",
+        body: JSON.stringify({
           customer_name: customerName,
           customer_email: customerEmail,
-          customer_phone: customerPhone,
-          vehicle_id: selectedVehicleId ? Number(selectedVehicleId) : undefined,
-          part_name: partName,
-          part_number: partNumber,
+          customer_phone: customerPhone || null,
+          vehicle_id: selectedVehicleId ? Number(selectedVehicleId) : null,
+          part_description: partName,
+          part_number: partNumber || null,
           quantity,
-          image_url: imagePreview || undefined,
-          notes,
-        })
-      );
+          message: notes || null,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSuccessQuote(data.data ?? data);
+      } else {
+        alert(data.message || "Failed to submit quote. Please try again.");
+      }
+    } catch {
+      alert("Could not reach the server. Please check your connection.");
+    } finally {
       setSubmitting(false);
-    }, 1500);
+    }
   };
 
   const resetForm = () => {
@@ -244,20 +254,20 @@ function RequestQuoteContent() {
               <div className="space-y-4">
                 {/* Vehicle */}
                 <div className="space-y-2">
-                  <label className="public-label block">Vehicle (Optional)</label>
+                  <label className="public-label block">Vehicle ID (Optional)</label>
                   <div className="relative">
                     <Car className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-[#718096] pointer-events-none" strokeWidth={2} />
-                    <select value={selectedVehicleId} onChange={(e) => setSelectedVehicleId(e.target.value)}
-                      className="public-field w-full pl-11 pr-10 py-3.5 rounded-xl text-[14px] font-medium appearance-none cursor-pointer">
-                      <option value="">— Optional: Link a Vehicle —</option>
-                      {MOCK_VEHICLES.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.year} {v.make} {v.model} ({v.rego_number})
-                        </option>
-                      ))}
-                    </select>
-                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-[#718096] text-xs">▼</div>
+                    <input
+                      type="number"
+                      placeholder="Enter vehicle ID from VIN lookup (e.g. 3)"
+                      value={selectedVehicleId}
+                      onChange={(e) => setSelectedVehicleId(e.target.value)}
+                      className="public-field w-full pl-11 pr-4 py-3.5 rounded-xl text-[14px] font-medium"
+                    />
                   </div>
+                  <p className="text-[11px] public-copy">
+                    Use the <a href="/vin-lookup" className="text-[#00A8CC] font-bold">VIN Lookup</a> tool first to get your vehicle ID, then come back here.
+                  </p>
                 </div>
 
                 {/* Part name + qty */}

@@ -2,22 +2,20 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { 
-  getDashboardStats, 
-  getQuotes, 
-  Quote 
-} from "@/lib/mockDatabase";
-import { 
-  FileText, 
-  CheckCircle2, 
-  DollarSign, 
-  TrendingUp, 
-  Clock, 
+import { authFetch } from "@/lib/authFetch";
+import { API_ENDPOINTS } from "@/lib/api";
+type Quote = { id: number; quote_number: string; status: string; customer_name: string; created_at: string; vehicle?: { make: string; model: string; year: number | null } | null; part_name?: string; items?: { part_name: string; quantity: number }[] };
+import {
+  FileText,
+  CheckCircle2,
+  Calendar,
+  TrendingUp,
+  Clock,
   ArrowRight,
   Car,
   AlertCircle,
   Cpu,
-  UserCheck
+  UserCheck,
 } from "lucide-react";
 import { useTheme } from "@/lib/ThemeContext";
 
@@ -29,15 +27,29 @@ export default function SellerDashboard() {
   const isDark = theme === "dark";
 
   useEffect(() => {
-    const loadStats = () => {
-      setStats(getDashboardStats());
-      const quotes = getQuotes();
-      setPendingQuotes(quotes.filter(q => q.status === "pending" || q.status === "in_review").slice(0, 3));
+    const load = async () => {
+      try {
+        const [dashRes, quotesRes] = await Promise.all([
+          authFetch(API_ENDPOINTS.seller.dashboard),
+          authFetch(`${API_ENDPOINTS.seller.quotes}?status=pending&per_page=3`),
+        ]);
+        const dashData = await dashRes.json();
+        const quotesData = await quotesRes.json();
+        const raw = dashData.stats ?? {};
+        setStats({
+          pending:        raw.pending_quotes   ?? 0,
+          in_review:      raw.in_review_quotes ?? 0,
+          priced:         raw.priced_quotes    ?? 0,
+          new_today:      raw.new_today        ?? 0,
+          revenue:        raw.revenue          ?? 0,
+          conversionRate: raw.conversion_rate  ?? 0,
+        });
+        setPendingQuotes(quotesData.data ?? []);
+      } catch {
+        setStats({});
+      }
     };
-
-    loadStats();
-    const timer = setInterval(loadStats, 3000);
-    return () => clearInterval(timer);
+    load();
   }, []);
 
   if (!stats) return null;
@@ -73,7 +85,7 @@ export default function SellerDashboard() {
               Urgent Pricing
             </span>
             <div className={`text-3xl font-black font-mono transition-colors ${isDark ? "text-white" : "text-slate-900"}`}>
-              {stats.pending}
+              {stats.pending ?? 0}
             </div>
             <span className="text-[10px] text-brand-teal-600 dark:text-brand-teal-500 font-bold block">
               Quotes Awaiting Price
@@ -88,17 +100,17 @@ export default function SellerDashboard() {
         <div className="dashboard-panel rounded-2xl p-5 flex items-center justify-between shadow-sm relative overflow-hidden group transition-all hover:shadow-md">
           <div className="space-y-2">
             <span className="text-[10px] uppercase font-bold tracking-widest text-slate-400 block">
-              Accepted Revenue
+              New Today
             </span>
             <div className={`text-3xl font-black font-mono transition-colors ${isDark ? "text-white" : "text-slate-900"}`}>
-              ${stats.revenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              {stats.new_today ?? 0} new
             </div>
             <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold block">
-              Gross Conversion Total
+              Quotes submitted today
             </span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm">
-            <DollarSign className="w-6 h-6" />
+            <Calendar className="w-6 h-6" />
           </div>
         </div>
 
@@ -189,7 +201,7 @@ export default function SellerDashboard() {
                       )}
                       <div className="flex items-center gap-1.5 text-slate-500 font-semibold">
                         <FileText className="w-3.5 h-3.5" />
-                        <span>Part: {q.items[0]?.part_name} (Qty: {q.items[0]?.quantity})</span>
+                        <span>Part: {q.items?.[0]?.part_name ?? q.part_name ?? "—"} (Qty: {q.items?.[0]?.quantity ?? 1})</span>
                       </div>
                     </div>
 

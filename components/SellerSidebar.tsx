@@ -9,6 +9,7 @@ import {
   DollarSign,
   BarChart3,
   Sliders,
+  Users,
   AlertCircle
 } from "lucide-react";
 import { getQuotes } from "@/lib/mockDatabase";
@@ -63,6 +64,11 @@ export default function SellerSidebar() {
       label: "Pricing Rules & Config",
       href: "/admin/pricing-rules",
       icon: Sliders
+    },
+    {
+      label: "Staff Management",
+      href: "/admin/staff",
+      icon: Users
     }
   ];
 

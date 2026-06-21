@@ -11,28 +11,52 @@ type ThemeContextType = {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("light"); // Default is light mode!
+function getCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+function setCookie(name: string, value: string, days = 365) {
+  const expires = new Date(Date.now() + days * 864e5).toUTCString();
+  document.cookie = `${name}=${encodeURIComponent(value)}; expires=${expires}; path=/; SameSite=Lax`;
+}
+
+export function ThemeProvider({
+  children,
+  initialTheme,
+}: {
+  children: React.ReactNode;
+  initialTheme?: Theme;
+}) {
+  const [theme, setTheme] = useState<Theme>(initialTheme ?? "dark");
 
   useEffect(() => {
-    // Only run on client
-    const saved = localStorage.getItem("dashboard_theme") as Theme;
-    if (saved) {
+    // Sync from cookie on mount (covers client-only navigation)
+    const saved = getCookie("theme") as Theme | null;
+    if (saved === "light" || saved === "dark") {
       setTheme(saved);
-    } else {
-      setTheme("light");
     }
   }, []);
+
+  // Keep <html> class in sync so Tailwind dark: utilities always work
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    document.documentElement.classList.toggle("light", theme === "light");
+  }, [theme]);
 
   const toggleTheme = () => {
     const next = theme === "light" ? "dark" : "light";
     setTheme(next);
-    localStorage.setItem("dashboard_theme", next);
+    setCookie("theme", next);
   };
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      <div className={`${theme} min-h-screen flex flex-col`} style={{ background: "var(--dashboard-bg)", color: "var(--dashboard-text)" }}>
+      <div
+        className={`${theme} min-h-screen flex flex-col`}
+        style={{ background: "var(--dashboard-bg)", color: "var(--dashboard-text)" }}
+      >
         {children}
       </div>
     </ThemeContext.Provider>
