@@ -33,7 +33,7 @@ export default function AdminDashboard() {
   const page = isDark ? "bg-gray-900 min-h-screen" : "bg-gray-50 min-h-screen";
 
   useEffect(() => {
-    authFetch(API_ENDPOINTS.SELLER_DASHBOARD)
+    authFetch(API_ENDPOINTS.seller.dashboard)
       .then((r) => r.json())
       .then((d) => setStats(d.data ?? d))
       .catch(() => {})
